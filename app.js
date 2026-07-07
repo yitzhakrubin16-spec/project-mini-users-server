@@ -39,7 +39,8 @@ const server = http.createServer((req, res) => {
     const users = loadFromJson();
 
     if (!users) {
-        res.end("something went wrong");
+        res.statusCode = 404;
+        res.end("No users");
         return;
     }
 
@@ -50,6 +51,7 @@ const server = http.createServer((req, res) => {
         const user = users.find(u => u.id === Number(id));
 
         if (!user) {
+            res.statusCode = 404;
             res.end("User not found");
             return;
         }
@@ -65,6 +67,7 @@ const server = http.createServer((req, res) => {
             const user = users.find(u => u.username === username);
 
             if (!user) {
+                res.statusCode = 404;
                 res.end("Username not found");
                 return;
             }
@@ -76,6 +79,42 @@ const server = http.createServer((req, res) => {
         res.end(JSON.stringify(users));
         return;
     }}
+    if (req.method.toLowerCase() === "post") {
+    if (url.pathname === "/users") {
+        let body = "";
+
+        req.on("data", chunk => {
+            body += chunk.toString();
+        });
+
+        req.on("end", () => {
+            try {
+                let users = loadFromJson() || [];
+
+                const newUser = JSON.parse(body);
+
+                if (!newUser.username) {
+                    res.end("username is required");
+                    return;
+                }
+
+                const userToAdd = {
+                    id: users.length + 1,
+                    username: newUser.username
+                };
+
+                users.push(userToAdd);
+                saveToJson(users);
+
+                res.end(JSON.stringify(userToAdd));
+            } catch {
+                res.end("invalid json");
+            }
+        });
+
+        return;
+    }
+}
 });
 
 server.listen(PORT, () => {
