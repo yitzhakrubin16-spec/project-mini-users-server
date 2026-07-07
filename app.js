@@ -24,6 +24,12 @@ function loadFromJson() {
     return loadedUsers;
 }
 
+
+function saveToJson(data) {
+    const jsonData = JSON.stringify(data, null, 4);
+    fs.writeFileSync("users.json", jsonData);
+}
+
 const PORT = 3000;
 
 const server = http.createServer((req, res) => {
@@ -69,8 +75,7 @@ const server = http.createServer((req, res) => {
 
         res.end(JSON.stringify(users));
         return;
-    }
-}
+    }}
 });
 
 server.listen(PORT, () => {
