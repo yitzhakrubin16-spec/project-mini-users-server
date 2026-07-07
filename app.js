@@ -1,5 +1,5 @@
-import fs from 'fs';
-import http from 'http';
+import fs from "fs";
+import http from "http";
 
 function loadFromJson() {
     if (!fs.existsSync("users.json")) {
@@ -14,16 +14,20 @@ function loadFromJson() {
         return;
     }
 
-    const loadedUsers = JSON.parse(jsonData);
+    try {
+        const loadedUsers = JSON.parse(jsonData);
 
-    if (!Array.isArray(loadedUsers)) {
-        console.log("Load failed: invalid data");
+        if (!Array.isArray(loadedUsers)) {
+            console.log("Load failed: invalid data");
+            return;
+        }
+
+        return loadedUsers;
+    } catch {
+        console.log("Load failed: invalid JSON");
         return;
     }
-
-    return loadedUsers;
 }
-
 
 function saveToJson(data) {
     const jsonData = JSON.stringify(data, null, 4);
@@ -34,87 +38,106 @@ const PORT = 3000;
 
 const server = http.createServer((req, res) => {
     const url = new URL(req.url, "http://localhost");
+    const method = req.method.toLowerCase();
 
-    if (req.method.toLowerCase() === "get") {
-    const users = loadFromJson();
+    // GET /users
+    // GET /users?username=yair
+    // GET /users/1
+    if (method === "get") {
+        if (url.pathname === "/users" || url.pathname.startsWith("/users/")) {
+            const users = loadFromJson();
 
-    if (!users) {
-        res.statusCode = 404;
-        res.end("No users");
-        return;
-    }
-
-
-    if (url.pathname.startsWith("/users/")) {
-        const id = url.pathname.split("/")[2];
-
-        const user = users.find(u => u.id === Number(id));
-
-        if (!user) {
-            res.statusCode = 404;
-            res.end("User not found");
-            return;
-        }
-
-        res.end(JSON.stringify(user));
-        return;
-    }
-
-    if (url.pathname === "/users") {
-        const username = url.searchParams.get("username");
-
-        if (username) {
-            const user = users.find(u => u.username === username);
-
-            if (!user) {
+            if (!users) {
                 res.statusCode = 404;
-                res.end("Username not found");
+                res.end("No users");
                 return;
             }
 
-            res.end(JSON.stringify(user));
-            return;
-        }
+            // GET /users/1
+            if (url.pathname.startsWith("/users/")) {
+                const id = url.pathname.split("/")[2];
 
-        res.end(JSON.stringify(users));
-        return;
-    }}
-    if (req.method.toLowerCase() === "post") {
-    if (url.pathname === "/users") {
-        let body = "";
+                const user = users.find(u => u.id === Number(id));
 
-        req.on("data", chunk => {
-            body += chunk.toString();
-        });
-
-        req.on("end", () => {
-            try {
-                let users = loadFromJson() || [];
-
-                const newUser = JSON.parse(body);
-
-                if (!newUser.username) {
-                    res.end("username is required");
+                if (!user) {
+                    res.statusCode = 404;
+                    res.end("User not found");
                     return;
                 }
 
-                const userToAdd = {
-                    id: users.length + 1,
-                    username: newUser.username
-                };
-
-                users.push(userToAdd);
-                saveToJson(users);
-
-                res.end(JSON.stringify(userToAdd));
-            } catch {
-                res.end("invalid json");
+                res.setHeader("Content-Type", "application/json");
+                res.end(JSON.stringify(user));
+                return;
             }
-        });
 
-        return;
+            // GET /users?username=yair
+            const username = url.searchParams.get("username");
+
+            if (username) {
+                const user = users.find(u => u.username === username);
+
+                if (!user) {
+                    res.statusCode = 404;
+                    res.end("Username not found");
+                    return;
+                }
+
+                res.setHeader("Content-Type", "application/json");
+                res.end(JSON.stringify(user));
+                return;
+            }
+
+            // GET /users
+            res.setHeader("Content-Type", "application/json");
+            res.end(JSON.stringify(users));
+            return;
+        }
     }
-}
+
+    // POST /users
+    if (method === "post") {
+        if (url.pathname === "/users") {
+            let body = "";
+
+            req.on("data", chunk => {
+                body += chunk.toString();
+            });
+
+            req.on("end", () => {
+                try {
+                    let users = loadFromJson() || [];
+
+                    const newUser = JSON.parse(body);
+
+                    if (!newUser.username) {
+                        res.statusCode = 400;
+                        res.end("username is required");
+                        return;
+                    }
+
+                    const userToAdd = {
+                        id: users.length + 1,
+                        username: newUser.username
+                    };
+
+                    users.push(userToAdd);
+                    saveToJson(users);
+
+                    res.statusCode = 201;
+                    res.setHeader("Content-Type", "application/json");
+                    res.end(JSON.stringify(userToAdd));
+                } catch {
+                    res.statusCode = 400;
+                    res.end("invalid json");
+                }
+            });
+
+            return;
+        }
+    }
+
+    res.statusCode = 404;
+    res.end("not found");
 });
 
 server.listen(PORT, () => {
